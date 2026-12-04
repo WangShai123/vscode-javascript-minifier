@@ -1,9 +1,11 @@
 {
   "name": "javascript-compress",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "displayName": "JavaScript Compress",
   "description": "Minify and obfuscate JavaScript on save or from the Command Palette.",
   "publisher": "jealer",
+  "author": "jealer",
+  "icon": "public/javascript-compress.png",
   "private": true,
   "main": "./src/extension.js",
   "engines": {
