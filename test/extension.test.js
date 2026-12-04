@@ -18,10 +18,10 @@ function configurationValue(value) {
 }
 
 test('the command and save hook generate JavaScript next to the source', async (t) => {
-  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'javascript-compress-'));
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'javascript-minifier-'));
   t.after(() => fs.rm(directory, { recursive: true, force: true }));
   const settings = new Map(Object.entries(manifest.contributes.configuration.properties)
-    .map(([name, schema]) => [name.split('.')[1], schema.default]));
+    .map(([name, schema]) => [name, schema.default]));
   const informationMessages = [];
   const statusMessages = [];
   const outputLines = [];
@@ -44,7 +44,7 @@ test('the command and save hook generate JavaScript next to the source', async (
     },
     workspace: {
       textDocuments: [],
-      getConfiguration: () => ({ get: (name) => configurationValue(settings.get(name)) }),
+      getConfiguration: (section) => ({ get: (name) => configurationValue(settings.get(`${section}.${name}`)) }),
       onDidSaveTextDocument: (callback) => { save.run = callback; },
     },
     window: {
@@ -60,7 +60,8 @@ test('the command and save hook generate JavaScript next to the source', async (
   const extension = { exports: {} };
   loadExtension((name) => name === 'vscode' ? vscode : loadDependency(name), extension, path.dirname(entry));
   extension.exports.activate({ subscriptions: [] });
-  assert.equal(command.name, 'javascriptCompress.compress');
+  assert.equal(command.name, 'JavaScriptMinifier.minify');
+  assert.equal(command.name, manifest.contributes.commands[0].command);
 
   const original = 'debugger; console.log("remove me"); globalThis.result = 42;';
   const input = path.join(directory, 'app.js');
@@ -72,7 +73,7 @@ test('the command and save hook generate JavaScript next to the source', async (
 
   await save.run(document);
   assert.deepEqual(errors, []);
-  const success = { message: 'JavaScript Compressed.', timeout: 2500 };
+  const success = { message: 'JavaScript minified.', timeout: 2500 };
   assert.deepEqual(statusMessages, [success]);
   const generated = await fs.readFile(output, 'utf8');
   assert.doesNotMatch(generated, /remove me|debugger/);
@@ -81,8 +82,8 @@ test('the command and save hook generate JavaScript next to the source', async (
   assert.equal(globals.result, 42);
   assert.equal(await fs.readFile(input, 'utf8'), original);
 
-  settings.set('enableAutoSave', false);
-  settings.set('suffix', '.prod');
+  settings.set('JavaScriptMinifier.enableAutoSave', false);
+  settings.set('JavaScriptMinifier.suffix', '.prod');
   const customOutput = path.join(directory, 'app.prod.js');
   await save.run(document);
   await assert.rejects(fs.access(customOutput), { code: 'ENOENT' });
@@ -97,13 +98,13 @@ test('the command and save hook generate JavaScript next to the source', async (
   content = 'function {';
   await command.run();
   assert.equal(await fs.readFile(customOutput, 'utf8'), 'globalThis.result=43;');
-  assert.match(errors.at(-1), /^JavaScript Compress: app\.js: .+/);
+  assert.match(errors.at(-1), /^JavaScript Minifier: app\.js: .+/);
 
-  settings.set('enableAutoSave', true);
+  settings.set('JavaScriptMinifier.enableAutoSave', true);
   await save.run(document);
   assert.equal(errors.length, 2);
   assert.equal(errors[1], errors[0]);
-  assert.equal(errors[1], `JavaScript Compress: ${outputLines.at(-1)}`);
+  assert.equal(errors[1], `JavaScript Minifier: ${outputLines.at(-1)}`);
   assert.deepEqual(statusMessages, [success, success]);
 
   content = 'globalThis.result = 44;';
@@ -122,7 +123,7 @@ test('the command and save hook generate JavaScript next to the source', async (
   await assert.rejects(fs.access(path.join(directory, 'app.prod.prod.js')), { code: 'ENOENT' });
   assert.deepEqual(statusMessages, [success, success, success]);
 
-  settings.set('suffix', '.min');
+  settings.set('JavaScriptMinifier.suffix', '.min');
   content = 'function printLabel(longValue) { debugger; console.log(longValue); return globalThis.prefix + longValue; } globalThis.use = printLabel;';
   await save.run(document);
   const mangledCode = await fs.readFile(output, 'utf8');
@@ -131,13 +132,16 @@ test('the command and save hook generate JavaScript next to the source', async (
   runInNewContext(mangledCode, globals, { timeout: 1000 });
   assert.equal(globals.use('value'), 'Prefix value');
 
-  settings.set('minifyConfig', { ...settings.get('minifyConfig'), mangle: false });
+  settings.set('JavaScriptMinifier.config', {
+    ...settings.get('JavaScriptMinifier.config'),
+    mangle: false,
+  });
   content = content.replace('globalThis.prefix', 'globalThis.label');
   await command.run();
   const unmangledCode = 'function printLabel(longValue){return globalThis.label+longValue}globalThis.use=printLabel;';
   assert.equal(await fs.readFile(output, 'utf8'), unmangledCode);
 
-  settings.set('enableMinify', false);
+  settings.set('JavaScriptMinifier.enableMinify', false);
   content = content.replace('globalThis.label', 'globalThis.changed');
   await save.run(document);
   await command.run();

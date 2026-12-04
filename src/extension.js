@@ -4,14 +4,14 @@ const path = require('node:path');
 const { Worker } = require('node:worker_threads');
 const vscode = require('vscode');
 
-const namespace = 'javascriptCompress';
+const namespace = 'JavaScriptMinifier';
 const javascriptExtensions = new Set(['.js', '.mjs', '.cjs']);
 const suffixPattern = new RegExp(
-  require('../package.json').contributes.configuration.properties['javascriptCompress.suffix'].pattern,
+  require('../package.json').contributes.configuration.properties[`${namespace}.suffix`].pattern,
 );
 
 function activate(context) {
-  const output = vscode.window.createOutputChannel('JavaScript Compress');
+  const output = vscode.window.createOutputChannel('JavaScript Minifier');
   const pending = new Map();
   let queue = Promise.resolve();
 
@@ -23,13 +23,13 @@ function activate(context) {
     const source = document?.uri;
     const extension = source?.scheme === 'file' ? path.extname(source.fsPath) : '';
     if (!javascriptExtensions.has(extension.toLowerCase())) {
-      notify('Open a saved JavaScript file to compress it.');
+      notify('Open a saved JavaScript file to minify it.');
       return;
     }
 
     const config = vscode.workspace.getConfiguration(namespace, source);
     if (!config.get('enabled')) {
-      notify('JavaScript Compress is disabled for this file.');
+      notify('JavaScript Minifier is disabled for this file.');
       return;
     }
     if (onSave && !config.get('enableAutoSave')) return;
@@ -56,7 +56,7 @@ function activate(context) {
       const options = {
         filename: path.basename(source.fsPath),
         module: extension.toLowerCase() === '.mjs',
-        minifyConfig: config.get('minifyConfig'),
+        minifyConfig: config.get('config'),
       };
 
       const isCurrent = () => pending.get(target) === task;
@@ -65,7 +65,7 @@ function activate(context) {
         const code = await transform(sourceCode, options);
         if (!isCurrent()) return;
         if (await writeOutput(target, code, isCurrent)) {
-          vscode.window.setStatusBarMessage('JavaScript Compressed.', 2500);
+          vscode.window.setStatusBarMessage('JavaScript minified.', 2500);
         }
       });
       pending.set(target, task);
@@ -74,7 +74,7 @@ function activate(context) {
     } catch (error) {
       const message = `${path.basename(source.fsPath)}: ${error.message}`;
       output.appendLine(message);
-      void vscode.window.showErrorMessage(`JavaScript Compress: ${message}`);
+      void vscode.window.showErrorMessage(`JavaScript Minifier: ${message}`);
     } finally {
       if (task && pending.get(target) === task) pending.delete(target);
     }
@@ -82,7 +82,7 @@ function activate(context) {
 
   context.subscriptions.push(
     output,
-    vscode.commands.registerCommand(`${namespace}.compress`, () =>
+    vscode.commands.registerCommand(`${namespace}.minify`, () =>
       processDocument(vscode.window.activeTextEditor?.document, false),
     ),
     vscode.workspace.onDidSaveTextDocument((document) => processDocument(document, true)),
@@ -110,7 +110,7 @@ async function writeOutput(target, code, isCurrent) {
     throw new Error(`Cannot replace ${path.basename(target)} because it is not a regular file.`);
   }
 
-  const temporary = path.join(path.dirname(target), `.javascript-compress-${randomUUID()}.tmp`);
+  const temporary = path.join(path.dirname(target), `.javascript-minifier-${randomUUID()}.tmp`);
   const file = await fs.open(temporary, 'wx');
   try {
     try {
