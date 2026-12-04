@@ -3,9 +3,9 @@ const path = require('node:path');
 
 const manifestPath = path.join(__dirname, '..', 'package.json');
 const manifest = require(manifestPath);
-const publisher = process.env.VSCE_PUBLISHER ?? '';
-if (!/^[A-Za-z0-9][A-Za-z0-9-]*$/.test(publisher) || publisher === manifest.publisher) {
-  throw new Error('Set VSCE_PUBLISHER to your Marketplace Publisher ID in the production environment.');
+const publisher = process.env.VSCE_PUBLISHER || manifest.publisher;
+if (!/^[A-Za-z0-9][A-Za-z0-9-]*$/.test(publisher ?? '')) {
+  throw new Error('Set a valid Marketplace Publisher ID in package.json or in the production VSCE_PUBLISHER variable.');
 }
 
 const tag = `v${manifest.version}`;

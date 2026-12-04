@@ -43,7 +43,7 @@ async function transform(sourceCode, options) {
 }
 
 if (parentPort) {
-  transform(workerData.sourceCode, workerData.options).then(
+  transform(workerData.sourceCode, JSON.parse(workerData.optionsJSON)).then(
     (code) => parentPort.postMessage(code),
     (error) => { throw error; },
   );

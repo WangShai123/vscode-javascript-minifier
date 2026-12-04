@@ -71,7 +71,7 @@ function activate(context) {
         const code = await transform(sourceCode, options);
         if (!isCurrent()) return;
         if (await writeOutput(target, code, isCurrent)) {
-          notify(`Generated ${path.basename(target)}.`);
+          vscode.window.setStatusBarMessage('JavaScript Compressed.', 2500);
         }
       });
       pending.set(target, task);
@@ -80,7 +80,7 @@ function activate(context) {
     } catch (error) {
       const message = `${path.basename(source.fsPath)}: ${error.message}`;
       output.appendLine(message);
-      if (!onSave) void vscode.window.showErrorMessage(`JavaScript Compress: ${message}`);
+      void vscode.window.showErrorMessage(`JavaScript Compress: ${message}`);
     } finally {
       if (task && pending.get(target) === task) pending.delete(target);
     }
@@ -97,8 +97,9 @@ function activate(context) {
 
 function transform(sourceCode, options) {
   return new Promise((resolve, reject) => {
+    // VS Code can return nested configuration proxies that Worker cannot clone.
     const worker = new Worker(path.join(__dirname, 'transform.js'), {
-      workerData: { sourceCode, options },
+      workerData: { sourceCode, optionsJSON: JSON.stringify(options) },
     });
     worker.once('message', resolve);
     worker.once('error', reject);

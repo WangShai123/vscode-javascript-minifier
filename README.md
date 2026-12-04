@@ -1,12 +1,13 @@
 # JavaScript Compress
 
-在 VS Code 中使用 Terser 压缩 JavaScript，再使用 javascript-obfuscator 混淆。处理 `.js`、`.mjs`、`.cjs` 文件，并在源码旁生成独立的输出文件。例如，`app.js` 默认生成 `app.min.js`。
+在 VS Code 中使用 `Terser` 压缩 JavaScript，再使用 `javascript-obfuscator` 混淆。处理 `.js`、`.mjs`、`.cjs` 文件，并在源码旁生成独立的输出文件。例如，`app.js` 默认生成 `app.min.js`。
 
 ## 使用
 
 - 保存 JavaScript 文件时自动处理，包括手动保存和 VS Code 的 Auto Save。
 - 在命令面板运行 **JavaScript Compress: Compress Active File**，处理当前编辑器中的内容。命令也可以读取尚未保存的编辑，但文件须已有路径。
-- 再次处理时会更新同名输出。扩展会跳过已有配置后缀的文件，并在 **输出 → JavaScript Compress** 中记录保存时的错误。
+- 再次处理时会更新同名输出。扩展会跳过已有配置后缀的文件。
+- 处理成功后，状态栏会短暂显示 `JavaScript Compressed.`。处理失败时，VS Code 会发送错误通知，并在 **输出 → JavaScript Compress** 中记录原因。
 
 ## 依赖
 
@@ -17,7 +18,7 @@
 
 在设置中搜索 `javascriptCompress`。这些设置可以按工作区或文件夹覆盖。
 
-| 设置 | 默认值 | 作用 |
+| Setting | Default | Description |
 | --- | --- | --- |
 | `javascriptCompress.enabled` | `true` | 启用扩展 |
 | `javascriptCompress.enableAutoSave` | `true` | 在文件保存后处理，命令始终可单独触发 |
