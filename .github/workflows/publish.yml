@@ -1,0 +1,32 @@
+name: Publish to VS Code Marketplace
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Check release metadata
+        env:
+          VSCE_PUBLISHER: ${{ vars.VSCE_PUBLISHER }}
+        run: node scripts/prepare-publish.js
+      - run: npm ci
+      - run: npm test
+      - name: Package extension
+        run: npm exec -- vsce package --out extension.vsix
+      - name: Publish extension
+        run: npm exec -- vsce publish --oidc --packagePath extension.vsix

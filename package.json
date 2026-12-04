@@ -1,0 +1,115 @@
+{
+  "name": "javascript-compress",
+  "version": "1.0.0",
+  "displayName": "JavaScript Compress",
+  "description": "Minify and obfuscate JavaScript on save or from the Command Palette.",
+  "publisher": "local-build",
+  "private": true,
+  "main": "./src/extension.js",
+  "engines": {
+    "vscode": "^1.107.0"
+  },
+  "categories": ["Other"],
+  "activationEvents": ["onLanguage:javascript"],
+  "extensionKind": ["workspace"],
+  "capabilities": {
+    "virtualWorkspaces": false,
+    "untrustedWorkspaces": {
+      "supported": false
+    }
+  },
+  "scripts": {
+    "test": "node --test",
+    "package": "vsce package --allow-missing-repository"
+  },
+  "keywords": ["javascript", "minify", "obfuscate", "terser"],
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "javascript-obfuscator": "^5.11.0",
+    "terser": "^5.51.4"
+  },
+  "devDependencies": {
+    "@vscode/vsce": "^4.1.1"
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "javascriptCompress.compress",
+        "category": "JavaScript Compress",
+        "title": "Compress Active File"
+      }
+    ],
+    "configuration": {
+      "title": "JavaScript Compress",
+      "properties": {
+        "javascriptCompress.enabled": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "description": "Enable JavaScript Compress."
+        },
+        "javascriptCompress.enableAutoSave": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "description": "Process JavaScript after a file is saved, including by VS Code Auto Save."
+        },
+        "javascriptCompress.enableMinify": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "description": "Minify JavaScript with Terser."
+        },
+        "javascriptCompress.suffix": {
+          "type": "string",
+          "default": ".min",
+          "pattern": "^\\.[A-Za-z0-9_-][A-Za-z0-9._-]*$",
+          "scope": "resource",
+          "description": "Suffix inserted before the JavaScript extension. For example, .min generates app.min.js."
+        },
+        "javascriptCompress.minifyConfig": {
+          "type": "object",
+          "default": {
+            "compress": {
+              "drop_console": true,
+              "drop_debugger": true
+            },
+            "mangle": {
+              "toplevel": true
+            }
+          },
+          "scope": "resource",
+          "description": "Options passed to Terser when minification is enabled."
+        },
+        "javascriptCompress.enableObfuscator": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "description": "Obfuscate JavaScript with javascript-obfuscator."
+        },
+        "javascriptCompress.obfuscatorLevel": {
+          "type": "string",
+          "enum": ["default", "low", "medium", "high", "custom"],
+          "default": "default",
+          "scope": "resource",
+          "description": "Select an obfuscation preset or use the custom options."
+        },
+        "javascriptCompress.customObfuscatorConfig": {
+          "type": "object",
+          "default": {
+            "compact": true,
+            "controlFlowFlattening": false,
+            "deadCodeInjection": false,
+            "debugProtection": false,
+            "stringArray": false,
+            "identifierNamesGenerator": "mangled",
+            "renameGlobals": true
+          },
+          "scope": "resource",
+          "description": "Options passed to javascript-obfuscator when the level is custom."
+        }
+      }
+    }
+  }
+}
