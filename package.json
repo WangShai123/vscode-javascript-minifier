@@ -1,11 +1,11 @@
 {
-  "name": "javascript-compress",
-  "version": "1.0.2",
-  "displayName": "JavaScript Compress",
-  "description": "Minify and obfuscate JavaScript on save or from the Command Palette.",
+  "name": "javascript-compressor",
+  "version": "1.0.0",
+  "displayName": "JavaScript Compressor",
+  "description": "Minify JavaScript with Terser on save or from the Command Palette.",
   "publisher": "jealer",
   "author": "jealer",
-  "icon": "public/javascript-compress.png",
+  "icon": "public/javascript-compressor.png",
   "private": true,
   "main": "./src/extension.js",
   "engines": {
@@ -24,11 +24,10 @@
     "test": "node --test",
     "package": "vsce package --allow-missing-repository"
   },
-  "keywords": ["javascript", "minify", "obfuscate", "terser"],
+  "keywords": ["javascript", "minify", "terser"],
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
-    "javascript-obfuscator": "^5.11.0",
     "terser": "^5.51.4"
   },
   "devDependencies": {
@@ -83,33 +82,6 @@
           },
           "scope": "resource",
           "description": "Options passed to Terser when minification is enabled."
-        },
-        "javascriptCompress.enableObfuscator": {
-          "type": "boolean",
-          "default": true,
-          "scope": "resource",
-          "description": "Obfuscate JavaScript with javascript-obfuscator."
-        },
-        "javascriptCompress.obfuscatorLevel": {
-          "type": "string",
-          "enum": ["default", "low", "medium", "high", "custom"],
-          "default": "default",
-          "scope": "resource",
-          "description": "Select an obfuscation preset or use the custom options."
-        },
-        "javascriptCompress.customObfuscatorConfig": {
-          "type": "object",
-          "default": {
-            "compact": true,
-            "controlFlowFlattening": false,
-            "deadCodeInjection": false,
-            "debugProtection": false,
-            "stringArray": false,
-            "identifierNamesGenerator": "mangled",
-            "renameGlobals": true
-          },
-          "scope": "resource",
-          "description": "Options passed to javascript-obfuscator when the level is custom."
         }
       }
     }

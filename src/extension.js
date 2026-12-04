@@ -34,10 +34,8 @@ function activate(context) {
     }
     if (onSave && !config.get('enableAutoSave')) return;
 
-    const minify = config.get('enableMinify');
-    const obfuscate = config.get('enableObfuscator');
-    if (!minify && !obfuscate) {
-      notify('Enable minification or obfuscation to process JavaScript.');
+    if (!config.get('enableMinify')) {
+      notify('Enable minification to process JavaScript.');
       return;
     }
 
@@ -58,11 +56,7 @@ function activate(context) {
       const options = {
         filename: path.basename(source.fsPath),
         module: extension.toLowerCase() === '.mjs',
-        minify,
         minifyConfig: config.get('minifyConfig'),
-        obfuscate,
-        obfuscatorLevel: config.get('obfuscatorLevel'),
-        customObfuscatorConfig: config.get('customObfuscatorConfig'),
       };
 
       const isCurrent = () => pending.get(target) === task;

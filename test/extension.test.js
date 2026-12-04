@@ -82,7 +82,6 @@ test('the command and save hook generate JavaScript next to the source', async (
   assert.equal(await fs.readFile(input, 'utf8'), original);
 
   settings.set('enableAutoSave', false);
-  settings.set('enableObfuscator', false);
   settings.set('suffix', '.prod');
   const customOutput = path.join(directory, 'app.prod.js');
   await save.run(document);
@@ -123,21 +122,26 @@ test('the command and save hook generate JavaScript next to the source', async (
   await assert.rejects(fs.access(path.join(directory, 'app.prod.prod.js')), { code: 'ENOENT' });
   assert.deepEqual(statusMessages, [success, success, success]);
 
-  settings.set('enableMinify', false);
-  settings.set('enableObfuscator', true);
-  settings.set('obfuscatorLevel', 'custom');
-  settings.set('customObfuscatorConfig', {
-    renameGlobals: true,
-    reservedNames: ['^keepName$'],
-    stringArray: false,
-  });
-  settings.set('suffix', '.custom');
-  content = 'function keepName() { return 42; } function renameMe() { return keepName(); } globalThis.result = renameMe();';
+  settings.set('suffix', '.min');
+  content = 'function printLabel(longValue) { debugger; console.log(longValue); return globalThis.prefix + longValue; } globalThis.use = printLabel;';
+  await save.run(document);
+  const mangledCode = await fs.readFile(output, 'utf8');
+  assert.doesNotMatch(mangledCode, /printLabel|longValue|debugger|console/);
+  globals.prefix = 'Prefix ';
+  runInNewContext(mangledCode, globals, { timeout: 1000 });
+  assert.equal(globals.use('value'), 'Prefix value');
+
+  settings.set('minifyConfig', { ...settings.get('minifyConfig'), mangle: false });
+  content = content.replace('globalThis.prefix', 'globalThis.label');
   await command.run();
-  const customCode = await fs.readFile(path.join(directory, 'app.custom.js'), 'utf8');
-  assert.match(customCode, /\bkeepName\b/);
-  assert.doesNotMatch(customCode, /\brenameMe\b/);
-  runInNewContext(customCode, globals, { timeout: 1000 });
-  assert.equal(globals.result, 42);
-  assert.deepEqual((await fs.readdir(directory)).sort(), ['app.custom.js', 'app.js', 'app.min.js', 'app.prod.js']);
+  const unmangledCode = 'function printLabel(longValue){return globalThis.label+longValue}globalThis.use=printLabel;';
+  assert.equal(await fs.readFile(output, 'utf8'), unmangledCode);
+
+  settings.set('enableMinify', false);
+  content = content.replace('globalThis.label', 'globalThis.changed');
+  await save.run(document);
+  await command.run();
+  assert.equal(await fs.readFile(output, 'utf8'), unmangledCode);
+  assert.equal(informationMessages.at(-1), 'Enable minification to process JavaScript.');
+  assert.deepEqual((await fs.readdir(directory)).sort(), ['app.js', 'app.min.js', 'app.prod.js']);
 });
