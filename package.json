@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "displayName": "JavaScript Compress",
   "description": "Minify and obfuscate JavaScript on save or from the Command Palette.",
-  "publisher": "local-build",
+  "publisher": "jealer",
   "private": true,
   "main": "./src/extension.js",
   "engines": {
