@@ -34,11 +34,6 @@ function activate(context) {
     }
     if (onSave && !config.get('enableAutoSave')) return;
 
-    if (!config.get('enableMinify')) {
-      notify('Enable minification to process JavaScript.');
-      return;
-    }
-
     let target;
     let task;
     try {
@@ -51,7 +46,12 @@ function activate(context) {
         notify('This file already has the configured output suffix.');
         return;
       }
-      target = `${stem}${suffix}${extension}`;
+      const outputName = path.basename(stem) + suffix + extension;
+      target = resolveOutput(source, outputName, config.get('folders'));
+      if (!target) {
+        notify('This file does not match a configured input folder.');
+        return;
+      }
       const sourceCode = document.getText();
       const options = {
         filename: path.basename(source.fsPath),
@@ -89,6 +89,48 @@ function activate(context) {
   );
 }
 
+function resolveOutput(source, outputName, folders) {
+  if (!Array.isArray(folders)) throw new Error('The folders setting must be an array.');
+  const sourceDirectory = path.dirname(source.fsPath);
+  if (folders.length === 0) return path.join(sourceDirectory, outputName);
+
+  const workspace = vscode.workspace.getWorkspaceFolder(source)?.uri.fsPath;
+  if (!workspace) return;
+
+  let match;
+  let wildcard;
+  for (const rule of folders) {
+    const { input, output } = rule ?? {};
+    if (typeof input !== 'string' || !input.trim() || typeof output !== 'string' || !output.trim()) {
+      throw new Error('Each folder mapping must have a non-empty input and output path.');
+    }
+
+    const outputDirectory = path.resolve(workspace, output);
+    if (input === '*') {
+      wildcard ??= outputDirectory;
+      continue;
+    }
+
+    const inputDirectory = path.resolve(workspace, input);
+    const relativeDirectory = relativePathWithin(inputDirectory, sourceDirectory);
+    if (relativeDirectory !== undefined && (!match || inputDirectory.length > match.inputDirectory.length)) {
+      match = { inputDirectory, target: path.join(outputDirectory, relativeDirectory, outputName) };
+    }
+  }
+
+  if (match) return match.target;
+  if (!wildcard) return;
+
+  const relativeDirectory = relativePathWithin(workspace, sourceDirectory);
+  if (relativeDirectory !== undefined) return path.join(wildcard, relativeDirectory, outputName);
+}
+
+function relativePathWithin(directory, filePath) {
+  const relative = path.relative(directory, filePath);
+  if (relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) return;
+  return relative;
+}
+
 function transform(sourceCode, options) {
   return new Promise((resolve, reject) => {
     // VS Code can return nested configuration proxies that Worker cannot clone.
@@ -102,6 +144,8 @@ function transform(sourceCode, options) {
 }
 
 async function writeOutput(target, code, isCurrent) {
+  const directory = path.dirname(target);
+  await fs.mkdir(directory, { recursive: true });
   const uri = vscode.Uri.file(target).toString();
   const existing = await fs.lstat(target).catch((error) => {
     if (error.code !== 'ENOENT') throw error;
@@ -110,7 +154,7 @@ async function writeOutput(target, code, isCurrent) {
     throw new Error(`Cannot replace ${path.basename(target)} because it is not a regular file.`);
   }
 
-  const temporary = path.join(path.dirname(target), `.javascript-minifier-${randomUUID()}.tmp`);
+  const temporary = path.join(directory, `.javascript-minifier-${randomUUID()}.tmp`);
   const file = await fs.open(temporary, 'wx');
   try {
     try {

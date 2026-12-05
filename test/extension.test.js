@@ -17,7 +17,7 @@ function configurationValue(value) {
   });
 }
 
-test('the command and save hook generate JavaScript next to the source', async (t) => {
+async function setupExtension(t) {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'javascript-minifier-'));
   t.after(() => fs.rm(directory, { recursive: true, force: true }));
   const settings = new Map(Object.entries(manifest.contributes.configuration.properties)
@@ -45,6 +45,7 @@ test('the command and save hook generate JavaScript next to the source', async (
     workspace: {
       textDocuments: [],
       getConfiguration: (section) => ({ get: (name) => configurationValue(settings.get(`${section}.${name}`)) }),
+      getWorkspaceFolder: () => ({ uri: uri(directory) }),
       onDidSaveTextDocument: (callback) => { save.run = callback; },
     },
     window: {
@@ -62,6 +63,13 @@ test('the command and save hook generate JavaScript next to the source', async (
   extension.exports.activate({ subscriptions: [] });
   assert.equal(command.name, 'JavaScriptMinifier.minify');
   assert.equal(command.name, manifest.contributes.commands[0].command);
+
+  return { directory, settings, informationMessages, statusMessages, outputLines, errors, uri, command, save, vscode };
+}
+
+test('the command and save hook generate JavaScript next to the source', async (t) => {
+  const { directory, settings, informationMessages, statusMessages, outputLines, errors, uri, command, save, vscode } =
+    await setupExtension(t);
 
   const original = 'debugger; console.log("remove me"); globalThis.result = 42;';
   const input = path.join(directory, 'app.js');
@@ -141,11 +149,81 @@ test('the command and save hook generate JavaScript next to the source', async (
   const unmangledCode = 'function printLabel(longValue){return globalThis.label+longValue}globalThis.use=printLabel;';
   assert.equal(await fs.readFile(output, 'utf8'), unmangledCode);
 
-  settings.set('JavaScriptMinifier.enableMinify', false);
-  content = content.replace('globalThis.label', 'globalThis.changed');
+  settings.set('JavaScriptMinifier.config', {
+    compress: false,
+    mangle: false,
+    format: { beautify: true, comments: 'all' },
+    sourceMap: { url: 'inline', includeSources: true },
+  });
+  content = '// keep this comment\ndebugger; console.log("keep this call");';
+  await command.run();
+  const formatted = await fs.readFile(output, 'utf8');
+  assert.match(formatted, /^\/\/ keep this comment\ndebugger;\n\nconsole\.log\("keep this call"\);/);
+  const encodedMap = formatted.match(/sourceMappingURL=data:application\/json[^,]*,([^\n]+)/)[1];
+  const sourceMap = JSON.parse(Buffer.from(encodedMap, 'base64').toString('utf8'));
+  assert.deepEqual(sourceMap.sources, ['app.js']);
+  assert.deepEqual(sourceMap.sourcesContent, [content]);
+
+  settings.set('JavaScriptMinifier.enabled', false);
+  const successfulRuns = statusMessages.length;
+  const reportedErrors = errors.length;
+  content = 'globalThis.changed = true;';
   await save.run(document);
   await command.run();
-  assert.equal(await fs.readFile(output, 'utf8'), unmangledCode);
-  assert.equal(informationMessages.at(-1), 'Enable minification to process JavaScript.');
+  assert.equal(await fs.readFile(output, 'utf8'), formatted);
+  assert.equal(statusMessages.length, successfulRuns);
+  assert.equal(errors.length, reportedErrors);
+  assert.equal(informationMessages.at(-1), 'JavaScript Minifier is disabled for this file.');
   assert.deepEqual((await fs.readdir(directory)).sort(), ['app.js', 'app.min.js', 'app.prod.js']);
+});
+
+test('explicit folder mappings select matching inputs and preserve relative paths', async (t) => {
+  const { directory, settings, informationMessages, errors, uri, command, save, vscode } = await setupExtension(t);
+  settings.set('JavaScriptMinifier.folders', [
+    { input: 'src', output: 'dist' },
+    { input: 'src2', output: 'dist2' },
+    { input: 'src/special', output: 'special-dist' },
+  ]);
+
+  const original = 'globalThis.result = 42;';
+  for (const [input, output, useCommand] of [
+    ['src/lib/app.js', 'dist/lib/app.min.js', false],
+    ['src2/app.cjs', 'dist2/app.min.cjs', true],
+    ['src/special/app.mjs', 'special-dist/app.min.mjs', false],
+    ['src-other/app.js', null, true],
+  ]) {
+    const source = path.join(directory, input);
+    await fs.mkdir(path.dirname(source), { recursive: true });
+    await fs.writeFile(source, original);
+    const document = { uri: uri(source), getText: () => original };
+    vscode.window.activeTextEditor = { document };
+    await (useCommand ? command.run() : save.run(document));
+    if (output) {
+      assert.equal(await fs.readFile(path.join(directory, output), 'utf8'), 'globalThis.result=42;');
+    }
+    assert.equal(await fs.readFile(source, 'utf8'), original);
+    await assert.rejects(fs.access(source.replace(/\.(\w+)$/, '.min.$1')), { code: 'ENOENT' });
+  }
+  assert.deepEqual(informationMessages, ['This file does not match a configured input folder.']);
+  assert.deepEqual(errors, []);
+});
+
+test('a wildcard mapping routes workspace files into one output tree', async (t) => {
+  const { directory, settings, errors, uri, save } = await setupExtension(t);
+  settings.set('JavaScriptMinifier.folders', [{ input: '*', output: 'dist' }]);
+
+  for (const [input, value] of [['app.js', 1], ['src/app.js', 2], ['lib/app.js', 3]]) {
+    const source = path.join(directory, input);
+    const content = `globalThis.result = ${value};`;
+    await fs.mkdir(path.dirname(source), { recursive: true });
+    await fs.writeFile(source, content);
+    await save.run({ uri: uri(source), getText: () => content });
+  }
+
+  assert.equal(await fs.readFile(path.join(directory, 'dist/app.min.js'), 'utf8'), 'globalThis.result=1;');
+  assert.equal(await fs.readFile(path.join(directory, 'dist/src/app.min.js'), 'utf8'), 'globalThis.result=2;');
+  assert.equal(await fs.readFile(path.join(directory, 'dist/lib/app.min.js'), 'utf8'), 'globalThis.result=3;');
+  await save.run({ uri: uri(path.join(directory, 'dist/app.min.js')), getText: () => 'globalThis.result=1;' });
+  await assert.rejects(fs.access(path.join(directory, 'dist/dist')), { code: 'ENOENT' });
+  assert.deepEqual(errors, []);
 });

@@ -1,6 +1,6 @@
 {
   "name": "javascript-minifier",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "displayName": "JavaScript Minifier",
   "description": "Minify JavaScript with Terser on save or from the Command Palette.",
   "publisher": "jealer",
@@ -56,12 +56,6 @@
           "scope": "resource",
           "description": "Process JavaScript after a file is saved, including by VS Code Auto Save."
         },
-        "JavaScriptMinifier.enableMinify": {
-          "type": "boolean",
-          "default": true,
-          "scope": "resource",
-          "description": "Minify JavaScript with Terser."
-        },
         "JavaScriptMinifier.suffix": {
           "type": "string",
           "default": ".min",
@@ -71,6 +65,7 @@
         },
         "JavaScriptMinifier.config": {
           "type": "object",
+          "additionalProperties": true,
           "default": {
             "compress": {
               "drop_console": true,
@@ -81,7 +76,30 @@
             }
           },
           "scope": "resource",
-          "description": "Options passed to Terser when minification is enabled."
+          "description": "Options passed to Terser. Set sourceMap.url to inline to include a source map in the output."
+        },
+        "JavaScriptMinifier.folders": {
+          "type": "array",
+          "default": [],
+          "scope": "resource",
+          "description": "Map input folders to output folders relative to the workspace folder. Use * to match the entire workspace folder. An empty list writes output next to each source file.",
+          "items": {
+            "type": "object",
+            "required": ["input", "output"],
+            "additionalProperties": false,
+            "properties": {
+              "input": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Source folder, or * for the entire workspace folder."
+              },
+              "output": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Destination folder. The input's relative file paths are preserved."
+              }
+            }
+          }
         }
       }
     }
