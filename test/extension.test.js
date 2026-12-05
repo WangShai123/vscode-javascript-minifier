@@ -208,22 +208,47 @@ test('explicit folder mappings select matching inputs and preserve relative path
   assert.deepEqual(errors, []);
 });
 
-test('a wildcard mapping routes workspace files into one output tree', async (t) => {
-  const { directory, settings, errors, uri, save } = await setupExtension(t);
+test('a wildcard mapping writes directly into one output folder', async (t) => {
+  const { directory, settings, errors, uri, command, save, vscode } = await setupExtension(t);
   settings.set('JavaScriptMinifier.folders', [{ input: '*', output: 'dist' }]);
 
-  for (const [input, value] of [['app.js', 1], ['src/app.js', 2], ['lib/app.js', 3]]) {
+  for (const [input, output, value] of [
+    ['app.js', 'app.min.js', 1],
+    ['src/app.js', 'app.min.js', 2],
+    ['src/lib/utils.mjs', 'utils.min.mjs', 3],
+  ]) {
     const source = path.join(directory, input);
     const content = `globalThis.result = ${value};`;
     await fs.mkdir(path.dirname(source), { recursive: true });
     await fs.writeFile(source, content);
-    await save.run({ uri: uri(source), getText: () => content });
+    const document = { uri: uri(source), getText: () => content };
+    if (input === 'src/app.js') {
+      vscode.window.activeTextEditor = { document };
+      await command.run();
+    } else {
+      await save.run(document);
+    }
+    assert.equal(await fs.readFile(path.join(directory, 'dist', output), 'utf8'), `globalThis.result=${value};`);
   }
 
-  assert.equal(await fs.readFile(path.join(directory, 'dist/app.min.js'), 'utf8'), 'globalThis.result=1;');
-  assert.equal(await fs.readFile(path.join(directory, 'dist/src/app.min.js'), 'utf8'), 'globalThis.result=2;');
-  assert.equal(await fs.readFile(path.join(directory, 'dist/lib/app.min.js'), 'utf8'), 'globalThis.result=3;');
-  await save.run({ uri: uri(path.join(directory, 'dist/app.min.js')), getText: () => 'globalThis.result=1;' });
-  await assert.rejects(fs.access(path.join(directory, 'dist/dist')), { code: 'ENOENT' });
+  await save.run({ uri: uri(path.join(directory, 'dist/app.min.js')), getText: () => 'globalThis.result=2;' });
+  assert.deepEqual((await fs.readdir(path.join(directory, 'dist'))).sort(), ['app.min.js', 'utils.min.mjs']);
   assert.deepEqual(errors, []);
+});
+
+test('a wildcard must be the only mapping', async (t) => {
+  const { directory, settings, errors, uri, save } = await setupExtension(t);
+  settings.set('JavaScriptMinifier.folders', [
+    { input: 'src', output: 'dist' },
+    { input: '*', output: 'other-dist' },
+  ]);
+
+  const source = path.join(directory, 'src/app.js');
+  const content = 'globalThis.result = 42;';
+  await fs.mkdir(path.dirname(source));
+  await fs.writeFile(source, content);
+  await save.run({ uri: uri(source), getText: () => content });
+
+  assert.deepEqual(errors, ['JavaScript Minifier: app.js: The * input must be the only folder mapping.']);
+  assert.deepEqual(await fs.readdir(directory), ['src']);
 });

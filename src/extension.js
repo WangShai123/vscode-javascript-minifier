@@ -98,7 +98,6 @@ function resolveOutput(source, outputName, folders) {
   if (!workspace) return;
 
   let match;
-  let wildcard;
   for (const rule of folders) {
     const { input, output } = rule ?? {};
     if (typeof input !== 'string' || !input.trim() || typeof output !== 'string' || !output.trim()) {
@@ -107,8 +106,8 @@ function resolveOutput(source, outputName, folders) {
 
     const outputDirectory = path.resolve(workspace, output);
     if (input === '*') {
-      wildcard ??= outputDirectory;
-      continue;
+      if (folders.length !== 1) throw new Error('The * input must be the only folder mapping.');
+      return path.join(outputDirectory, outputName);
     }
 
     const inputDirectory = path.resolve(workspace, input);
@@ -118,11 +117,7 @@ function resolveOutput(source, outputName, folders) {
     }
   }
 
-  if (match) return match.target;
-  if (!wildcard) return;
-
-  const relativeDirectory = relativePathWithin(workspace, sourceDirectory);
-  if (relativeDirectory !== undefined) return path.join(wildcard, relativeDirectory, outputName);
+  return match?.target;
 }
 
 function relativePathWithin(directory, filePath) {

@@ -49,19 +49,19 @@ Default Settings in `settings.json`:
 
 ### Folder Configuration
 
-Relative paths resolve from the workspace folder containing the source file. Folder mappings apply when a file is saved or when the command processes the active file. Output directories are created as needed, and each output retains its path relative to the matching input directory. With a non-empty list, files outside the configured inputs are skipped. When inputs overlap, the most specific input takes precedence, with `*` as a fallback.
+Relative paths resolve from the workspace folder containing the source file. Folder mappings apply when a file is saved or when the command processes the active file. Output directories are created as needed. Files that already have the configured output suffix are skipped.
 
-相对路径以源文件所在的工作区文件夹为基准。保存文件或对当前文件运行命令时，会按规则自动创建输出目录，并保留文件相对于匹配输入目录的路径。配置列表非空时会跳过未匹配的文件。输入目录重叠时优先使用最具体的规则，`*` 用作兜底。
+相对路径以源文件所在的工作区文件夹为基准。保存文件或对当前文件运行命令时，会按规则自动创建输出目录。已有配置后缀的文件会被跳过。
 
 #### 1. Default configuration 默认配置
-
-Default empty array, no folder relationship configuration. All files will be processed, and the input and output paths will be the same.
-
-默认空数组，不配置任何文件夹关系。即所有文件都会被处理，输入和输出路径相同。
 
 ```json
  "JavaScriptMinifier.folders": [],
 ```
+
+With the default empty array, each processed file generates a separate output file next to its source, such as `src/app.js` → `src/app.min.js`.
+
+默认为空数组。每个被处理的文件都会在源码所在目录生成独立的输出文件，例如 `src/app.js` → `src/app.min.js`。
 
 #### 2. Multi-directory relationship configuration 多目录关系配置
 
@@ -78,9 +78,9 @@ Default empty array, no folder relationship configuration. All files will be pro
   ],
 ```
 
-For example, `src/lib/app.js` generates `dist/lib/app.min.js`, and `src2/app.js` generates `dist2/app.min.js`.
+Each explicit mapping preserves paths relative to its input directory. Unmatched files are skipped, and the most specific input takes precedence when inputs overlap. For example, `src/lib/app.js` generates `dist/lib/app.min.js`, and `src2/app.js` generates `dist2/app.min.js`.
 
-例如，`src/lib/app.js` 生成 `dist/lib/app.min.js`，`src2/app.js` 生成 `dist2/app.min.js`。
+每条显式映射都保留文件相对于输入目录的路径。未匹配的文件会被跳过，输入目录重叠时优先使用最具体的规则。例如，`src/lib/app.js` 生成 `dist/lib/app.min.js`，`src2/app.js` 生成 `dist2/app.min.js`。
 
 #### 3. All directories configuration 所有目录配置
 
@@ -93,6 +93,14 @@ For example, `src/lib/app.js` generates `dist/lib/app.min.js`, and `src2/app.js`
   ],
 ```
 
-For example, `src/app.js` generates `dist/src/app.min.js`, and a workspace-root `app.js` generates `dist/app.min.js`. Files that already have the configured output suffix are skipped.
+Use a single mapping with `"input": "*"`. Files from any directory in the workspace go directly into the configured output folder. For example, `src/app.js` generates `dist/app.min.js`, and `lib/utils.js` generates `dist/utils.min.js`. When two source files produce the same output filename, the latest successful write replaces the shared output file.
 
-例如，`src/app.js` 生成 `dist/src/app.min.js`，工作区根目录下的 `app.js` 生成 `dist/app.min.js`。已有配置后缀的文件会被跳过。
+数组中仅配置一条映射，且 `"input": "*"`。工作区内任意目录的文件都直接输出到指定目录。例如，`src/app.js` 生成 `dist/app.min.js`，`lib/utils.js` 生成 `dist/utils.min.js`。如果两个源文件生成相同的输出文件名，后一次成功写入会覆盖该输出文件。
+
+## License
+
+**ISC**
+
+## Repository
+
+[GitHub](https://github.com/WangShai123/vscode-javascript-minifier)
