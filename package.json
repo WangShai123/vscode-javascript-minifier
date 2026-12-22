@@ -1,10 +1,10 @@
 {
   "name": "javascript-minifier",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "displayName": "JavaScript Minifier",
   "description": "Minify JavaScript with Terser on save or from the Command Palette.",
-  "publisher": "jealer",
-  "author": "jealer",
+  "publisher": "JEALER",
+  "author": "JEALER",
   "icon": "public/icon.png",
   "private": true,
   "main": "./src/extension.js",
@@ -20,14 +20,22 @@
       "supported": false
     }
   },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/WangShai123/vscode-javascript-minifier.git"
+  },
+  "bugs": {
+    "url": "https://github.com/WangShai123/vscode-javascript-minifier/issues"
+  },
   "scripts": {
     "test": "node --test",
     "package": "vsce package --allow-missing-repository"
   },
   "keywords": ["javascript", "minify", "terser"],
-  "license": "ISC",
+  "license": "MIT",
   "type": "commonjs",
   "dependencies": {
+    "acorn": "^8.15.0",
     "terser": "^5.51.4"
   },
   "devDependencies": {
@@ -55,6 +63,20 @@
           "default": true,
           "scope": "resource",
           "description": "Process JavaScript after a file is saved, including by VS Code Auto Save."
+        },
+        "JavaScriptMinifier.enableTemplateStrings": {
+          "type": "boolean",
+          "default": false,
+          "scope": "resource",
+          "description": "Minify template literals with safeguards for interpolation and tagged templates."
+        },
+        "JavaScriptMinifier.expectSingleLineTemplateTags": {
+          "type": "array",
+          "items": { "type": "string" },
+          "uniqueItems": true,
+          "default": ["t", "htm", "html"],
+          "scope": "resource",
+          "description": "Tag identifiers that use only cooked template strings, such as t from vanilla-signal. With template minification enabled, escape their line breaks in the generated JavaScript."
         },
         "JavaScriptMinifier.suffix": {
           "type": "string",

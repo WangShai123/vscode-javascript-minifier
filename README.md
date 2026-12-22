@@ -1,8 +1,8 @@
 # JavaScript Minifier
 
-Minify JavaScript files and generate independent output files. Such as `app.min.js` for `app.js`.
+Minify JavaScript files and generate independent output files. Such as `app.min.js` for `app.js`. Support template strings compression.
 
-压缩 JavaScript 文件，并生成独立的输出文件。例如，`app.js` 默认生成 `app.min.js`。
+压缩 JavaScript 文件，并生成独立的输出文件。例如，`app.js` 默认生成 `app.min.js`。支持模板字符串压缩。
 
 ## Supported File Types
 
@@ -27,25 +27,35 @@ Default Settings in `settings.json`:
 
 ```jsonc
 {
-  "JavaScriptMinifier.enabled": true,         // Enable extension
+  "JavaScriptMinifier.enabled": true, // Enable extension
   "JavaScriptMinifier.enableAutoSave": true,  // Process files on save or only command trigger
-  "JavaScriptMinifier.suffix": ".min",        // Insert suffix before original extension
-  "JavaScriptMinifier.config": {              // Custom Terser options
+  "JavaScriptMinifier.enableTemplateStrings": false,  // Enable safeguards for template literals
+  "JavaScriptMinifier.expectSingleLineTemplateTags": ["t", "htm", "html"], // Expect single-line template tags
+  "JavaScriptMinifier.suffix": ".min",  // Insert suffix before original extension
+  "JavaScriptMinifier.config": {  // Custom Terser options, see https://terser.org/docs/options/
     "compress": {
-      "drop_console": true,                   // Drop console.log statements
-      "drop_debugger": true                   // Drop debugger statements
+      "drop_console": true,  // eg. Drop console.log statements
+      "drop_debugger": true  // eg. Drop debugger statements
     },
-    "mangle": {
-      "toplevel": true
+    "mangle": {  // eg. Mangle identifiers
+      "toplevel": true  // eg. Mangle top-level variables
     }
   },
-  "JavaScriptMinifier.folders": []            // Custom input and output folders
+  "JavaScriptMinifier.folders": []  // Custom input and output folders
 }
 ```
 
 `JavaScriptMinifier.config` accepts Terser options in `settings.json`, including `compress`, `mangle`, `format`, `ecma`, and `keep_fnames`. For a source map, set `"sourceMap": { "url": "inline" }`.
 
 `JavaScriptMinifier.config` 可在 `settings.json` 中自定义 Terser 选项，例如 `compress`、`mangle`、`format`、`ecma` 和 `keep_fnames`。如需源映射，请设置 `"sourceMap": { "url": "inline" }`。
+
+Set `JavaScriptMinifier.enableTemplateStrings` to `true` to enable template literal safeguards for both save and command minification. Terser can fold constant substitutions in ordinary templates. For files with dynamic substitutions or tagged templates, the extension uses Terser's formatting and mangling and skips the `compress` pass to preserve runtime behavior.
+
+将 `JavaScriptMinifier.enableTemplateStrings` 设为 `true` 后，保存和命令面板压缩都会启用模板字面量保护。Terser 可以折叠普通模板中的常量插值。文件包含动态插值或带标签的模板时，插件会保留 Terser 的格式化压缩和标识符缩短，跳过 `compress` 阶段以保护运行行为。
+
+With template minification enabled, `JavaScriptMinifier.expectSingleLineTemplateTags` lists tag identifiers expected to occupy one line in the generated JavaScript. It defaults to `["t", "htm", "html"]`. The extension matches the tag identifier in the source file and escapes line breaks while preserving the decoded template text. List only tags whose behavior depends on the decoded text.
+
+启用模板压缩后，`JavaScriptMinifier.expectSingleLineTemplateTags` 指定期望压缩为单行源码的模板标签，默认值为 `["t", "htm", "html"]`。插件按源码中的标签标识符匹配，并将换行写成转义序列，保留解码后的模板文本。此列表适用于只读取解码文本的标签。
 
 ### Folder Configuration
 
@@ -99,7 +109,7 @@ Use a single mapping with `"input": "*"`. Files from any directory in the worksp
 
 ## License
 
-**ISC**
+**MIT**
 
 ## Repository
 

@@ -177,6 +177,119 @@ test('the command and save hook generate JavaScript next to the source', async (
   assert.deepEqual((await fs.readdir(directory)).sort(), ['app.js', 'app.min.js', 'app.prod.js']);
 });
 
+test('template minification preserves string coercion and folds constant substitutions', async (t) => {
+  const { directory, settings, errors, uri, command, save, vscode } = await setupExtension(t);
+  const setting = 'JavaScriptMinifier.enableTemplateStrings';
+  assert.equal(settings.get(setting), false);
+  assert.equal(manifest.contributes.configuration.properties[setting].type, 'boolean');
+  settings.set(setting, true);
+
+  const input = path.join(directory, 'templates.js');
+  const output = path.join(directory, 'templates.min.js');
+  let content = [
+    'globalThis.render = function render(longValue) {',
+    '  let unused = void `${longValue}`;',
+    '  return `  first\n    ${ `nested ${longValue}` } \\${literal}  `;',
+    '};',
+  ].join('\n');
+  const document = { uri: uri(input), getText: () => content };
+  vscode.window.activeTextEditor = { document };
+
+  await save.run(document);
+  const minified = await fs.readFile(output, 'utf8');
+  assert.doesNotMatch(minified, /longValue/);
+  assert.ok(minified.length < content.length);
+  const context = {};
+  runInNewContext(minified, context);
+  const hints = [];
+  const value = { [Symbol.toPrimitive]: (hint) => { hints.push(hint); return 'value'; } };
+  assert.equal(context.render(value), '  first\n    nested value ${literal}  ');
+  assert.deepEqual(hints, ['string', 'string']);
+  assert.throws(() => context.render(Symbol()), { name: 'TypeError' });
+
+  content = 'globalThis.result = `Hello ${ 1 + 2 }!`;';
+  await command.run();
+  const folded = await fs.readFile(output, 'utf8');
+  assert.match(folded, /"Hello 3!"/);
+  assert.deepEqual(errors, []);
+
+  content = 'globalThis.result = `invalid \\xg`;';
+  await command.run();
+  assert.equal(await fs.readFile(output, 'utf8'), folded);
+  assert.match(errors.at(-1), /Bad escape sequence in untagged template literal/);
+});
+
+test('tagged templates preserve raw and cooked segments and the inline source map', async (t) => {
+  const { directory, settings, errors, uri, save } = await setupExtension(t);
+  settings.set('JavaScriptMinifier.enableTemplateStrings', true);
+  settings.set('JavaScriptMinifier.config', {
+    format: { comments: 'all' },
+    sourceMap: { url: 'inline', includeSources: true },
+  });
+  const input = path.join(directory, 'tagged.cjs');
+  const content = [
+    '// keep this comment',
+    'globalThis.result = (receiver?.tag)`first\\n ${ 1 + 2 } second\\xg`;',
+    'globalThis.continued = `start\\\rend ${ 4 }`;',
+  ].join('\n');
+  await save.run({ uri: uri(input), getText: () => content });
+
+  const minified = await fs.readFile(path.join(directory, 'tagged.min.cjs'), 'utf8');
+  assert.match(minified, /^\/\/ keep this comment/);
+  const receiver = {
+    tag(strings, value) {
+      assert.equal(this, receiver);
+      return [Array.from(strings), Array.from(strings.raw), value];
+    },
+  };
+  const context = { receiver };
+  runInNewContext(minified, context);
+  assert.deepEqual(context.result, [['first\n ', undefined], ['first\\n ', ' second\\xg'], 3]);
+  assert.equal(context.continued, 'startend 4');
+  const encoded = minified.match(/sourceMappingURL=data:application\/json[^,]*,([^\n]+)/)[1];
+  const map = JSON.parse(Buffer.from(encoded, 'base64').toString('utf8'));
+  assert.deepEqual(map.sources, ['tagged.cjs']);
+  assert.deepEqual(map.sourcesContent, [content]);
+  assert.ok(map.mappings.length > 0);
+  assert.deepEqual(errors, []);
+});
+
+test('default single-line tags preserve their cooked template text', async (t) => {
+  const { directory, settings, errors, uri, save } = await setupExtension(t);
+  settings.set('JavaScriptMinifier.enableTemplateStrings', true);
+  assert.deepEqual(settings.get('JavaScriptMinifier.expectSingleLineTemplateTags'), ['t', 'htm', 'html']);
+  const input = path.join(directory, 'single-line.js');
+  const output = path.join(directory, 'single-line.min.js');
+  let content = [
+    'globalThis.result = t`<section title="a">',
+    '  escaped \\`, \\${literal}, \\\\ path, ${htm`nested',
+    'text`} ${html`more',
+    'text`}',
+    '</section>`;',
+  ].join('\n');
+  const document = { uri: uri(input), getText: () => content };
+  const tag = (strings, ...values) => strings.reduce((result, text, index) => {
+    return result + text + (values[index] ?? '');
+  }, '');
+  const evaluate = (code) => {
+    const context = { t: tag, htm: tag, html: tag };
+    runInNewContext(code, context);
+    return context.result;
+  };
+
+  await save.run(document);
+  const minified = await fs.readFile(output, 'utf8');
+  assert.doesNotMatch(minified, /[\r\n]/);
+  assert.equal(evaluate(minified), evaluate(content));
+
+  content = 'globalThis.result = String.raw`first\nsecond`;';
+  await save.run(document);
+  const raw = await fs.readFile(output, 'utf8');
+  assert.match(raw, /first\nsecond/);
+  assert.equal(evaluate(raw), evaluate(content));
+  assert.deepEqual(errors, []);
+});
+
 test('explicit folder mappings select matching inputs and preserve relative paths', async (t) => {
   const { directory, settings, informationMessages, errors, uri, command, save, vscode } = await setupExtension(t);
   settings.set('JavaScriptMinifier.folders', [
