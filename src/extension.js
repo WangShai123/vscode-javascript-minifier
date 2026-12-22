@@ -57,7 +57,8 @@ function activate(context) {
         filename: path.basename(source.fsPath),
         module: extension.toLowerCase() === '.mjs',
         enableTemplateStrings: config.get('enableTemplateStrings'),
-        expectSingleLineTemplateTags: config.get('expectSingleLineTemplateTags'),
+        singleLineTemplateTags: config.get('singleLineTemplateTags'),
+        trimTemplateTags: config.get('trimTemplateTags'),
         minifyConfig: config.get('config'),
       };
 

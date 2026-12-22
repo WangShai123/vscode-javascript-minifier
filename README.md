@@ -30,7 +30,8 @@ Default Settings in `settings.json`:
   "JavaScriptMinifier.enabled": true, // Enable extension
   "JavaScriptMinifier.enableAutoSave": true,  // Process files on save or only command trigger
   "JavaScriptMinifier.enableTemplateStrings": false,  // Enable safeguards for template literals
-  "JavaScriptMinifier.expectSingleLineTemplateTags": ["t", "htm", "html"], // Expect single-line template tags
+  "JavaScriptMinifier.singleLineTemplateTags": ["t", "htm", "html"], // Expect single-line template tags
+  "JavaScriptMinifier.trimTemplateTags": ["t"],  // Tags that already ignore outer template whitespace
   "JavaScriptMinifier.suffix": ".min",  // Insert suffix before original extension
   "JavaScriptMinifier.config": {  // Custom Terser options, see https://terser.org/docs/options/
     "compress": {
@@ -53,9 +54,13 @@ Set `JavaScriptMinifier.enableTemplateStrings` to `true` to enable template lite
 
 将 `JavaScriptMinifier.enableTemplateStrings` 设为 `true` 后，保存和命令面板压缩都会启用模板字面量保护。Terser 可以折叠普通模板中的常量插值。文件包含动态插值或带标签的模板时，插件会保留 Terser 的格式化压缩和标识符缩短，跳过 `compress` 阶段以保护运行行为。
 
-With template minification enabled, `JavaScriptMinifier.expectSingleLineTemplateTags` lists tag identifiers expected to occupy one line in the generated JavaScript. It defaults to `["t", "htm", "html"]`. The extension matches the tag identifier in the source file and escapes line breaks while preserving the decoded template text. List only tags whose behavior depends on the decoded text.
+With template minification enabled, `JavaScriptMinifier.singleLineTemplateTags` lists tag identifiers expected to occupy one line in the generated JavaScript. It defaults to `["t", "htm", "html"]`. The extension matches the tag identifier in the source file and escapes line breaks while preserving the decoded template text. List only tags whose behavior depends on the decoded text.
 
-启用模板压缩后，`JavaScriptMinifier.expectSingleLineTemplateTags` 指定期望压缩为单行源码的模板标签，默认值为 `["t", "htm", "html"]`。插件按源码中的标签标识符匹配，并将换行写成转义序列，保留解码后的模板文本。此列表适用于只读取解码文本的标签。
+启用模板压缩后，`JavaScriptMinifier.singleLineTemplateTags` 指定期望压缩为单行源码的模板标签，默认值为 `["t", "htm", "html"]`。插件按源码中的标签标识符匹配，并将换行写成转义序列，保留解码后的模板文本。此列表适用于只读取解码文本的标签。
+
+`JavaScriptMinifier.trimTemplateTags` defaults to `["t"]`. It trims leading whitespace in the first decoded segment and trailing whitespace in the last, then encodes the template on one line. Use it for tags that already ignore this whitespace.
+
+`JavaScriptMinifier.trimTemplateTags` 默认为 `["t"]`。它会删除首个解码片段开头和末尾片段结尾的空白，并将模板输出为单行。适用于本身就忽略这些空白的标签。
 
 ### Folder Configuration
 

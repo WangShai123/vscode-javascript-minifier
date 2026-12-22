@@ -16,9 +16,10 @@ async function transform(sourceCode, options) {
   let input = { [filename]: sourceCode };
   let restoreSourceContent = false;
   if (options.enableTemplateStrings === true && sourceCode.includes('`')) {
-    const singleLineTags = new Set(options.expectSingleLineTemplateTags);
+    const singleLineTags = new Set(options.singleLineTemplateTags);
+    const trimTags = new Set(options.trimTemplateTags);
     const { hasObservableInterpolation, corrections, hasOptionalChainTag } =
-      inspectTemplates(sourceCode, minifyOptions, singleLineTags);
+      inspectTemplates(sourceCode, minifyOptions, singleLineTags, trimTags);
     if (hasObservableInterpolation) {
       // Terser can discard observable string coercion even with side_effects disabled.
       minifyOptions.compress = false;
@@ -44,7 +45,7 @@ async function transform(sourceCode, options) {
   return code;
 }
 
-function inspectTemplates(source, options, singleLineTags) {
+function inspectTemplates(source, options, singleLineTags, trimTags) {
   const module = options.parse?.module ?? options.module;
   const ast = parse(source, {
     ecmaVersion: 'latest',
@@ -55,7 +56,7 @@ function inspectTemplates(source, options, singleLineTags) {
     allowReturnOutsideFunction: options.parse?.bare_returns,
   });
   const corrections = [];
-  const singleLineTemplates = new WeakSet();
+  const singleLineTemplates = new WeakMap();
   let hasObservableInterpolation = false;
   let hasOptionalChainTag = false;
   const pending = [ast];
@@ -64,17 +65,25 @@ function inspectTemplates(source, options, singleLineTags) {
     if (node.type === 'TaggedTemplateExpression') {
       hasObservableInterpolation = true;
       if (node.tag.type === 'ChainExpression') hasOptionalChainTag = true;
-      if (node.tag.type === 'Identifier' && singleLineTags.has(node.tag.name)) {
-        singleLineTemplates.add(node.quasi);
+      if (node.tag.type === 'Identifier') {
+        const { name } = node.tag;
+        const trim = trimTags.has(name);
+        if (trim || singleLineTags.has(name)) singleLineTemplates.set(node.quasi, trim);
       }
     } else if (node.type === 'TemplateLiteral') {
       if (node.expressions.some((expression) => !isStaticPrimitive(expression))) {
         hasObservableInterpolation = true;
       }
-      for (const quasi of node.quasis) {
+      const trim = singleLineTemplates.get(node);
+      for (const [index, quasi] of node.quasis.entries()) {
         const { raw, cooked } = quasi.value;
-        if (singleLineTemplates.has(node) && cooked !== null && /[\n\r\u2028\u2029]/.test(raw)) {
-          corrections.push({ ...quasi, value: { cooked, raw: escapeTemplateSegment(cooked) } });
+        let value = cooked;
+        if (trim && value !== null) {
+          if (index === 0) value = value.trimStart();
+          if (index === node.quasis.length - 1) value = value.trimEnd();
+        }
+        if (trim !== undefined && value !== null && (value !== cooked || /[\n\r\u2028\u2029]/.test(raw))) {
+          corrections.push({ ...quasi, value: { cooked: value, raw: escapeTemplateSegment(value) } });
         } else if (cooked === null || source.slice(quasi.start, quasi.end).includes('\\\r')) {
           corrections.push(quasi);
         }

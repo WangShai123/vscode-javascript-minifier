@@ -257,7 +257,7 @@ test('tagged templates preserve raw and cooked segments and the inline source ma
 test('default single-line tags preserve their cooked template text', async (t) => {
   const { directory, settings, errors, uri, save } = await setupExtension(t);
   settings.set('JavaScriptMinifier.enableTemplateStrings', true);
-  assert.deepEqual(settings.get('JavaScriptMinifier.expectSingleLineTemplateTags'), ['t', 'htm', 'html']);
+  assert.deepEqual(settings.get('JavaScriptMinifier.singleLineTemplateTags'), ['t', 'htm', 'html']);
   const input = path.join(directory, 'single-line.js');
   const output = path.join(directory, 'single-line.min.js');
   let content = [
@@ -287,6 +287,51 @@ test('default single-line tags preserve their cooked template text', async (t) =
   const raw = await fs.readFile(output, 'utf8');
   assert.match(raw, /first\nsecond/);
   assert.equal(evaluate(raw), evaluate(content));
+  assert.deepEqual(errors, []);
+});
+
+test('trimming designated tags removes only outer whitespace', async (t) => {
+  const { directory, settings, errors, uri, save } = await setupExtension(t);
+  settings.set('JavaScriptMinifier.enableTemplateStrings', true);
+  const setting = 'JavaScriptMinifier.trimTemplateTags';
+  assert.deepEqual(settings.get(setting), ['t']);
+  const input = path.join(directory, 'trim.js');
+  const output = path.join(directory, 'trim.min.js');
+  const content = [
+    'globalThis.result = [',
+    '  renderText`  first',
+    '  ${"x"}  between  ${"y"}  last  `,',
+    '  renderText`  <pre>  keep',
+    '  this  </pre>  `,',
+    '  t`  SELECT  ${"column"}',
+    '  FROM table  `,',
+    '  `  plain',
+    '  text  `,',
+    '];',
+  ].join('\n');
+  const document = { uri: uri(input), getText: () => content };
+  const join = (strings, ...values) => strings.reduce((result, text, index) => {
+    return result + text + (values[index] ?? '');
+  }, '');
+  const renderText = (...args) => join(...args).trim();
+  const evaluate = (code) => {
+    const context = { renderText, t: join };
+    runInNewContext(code, context);
+    return Array.from(context.result);
+  };
+
+  await save.run(document);
+  const initial = await fs.readFile(output, 'utf8');
+  assert.match(initial, /renderText`  first/);
+  assert.equal(evaluate(initial)[2], 'SELECT  column\n  FROM table');
+  settings.set(setting, ['renderText']);
+  await save.run(document);
+  const minified = await fs.readFile(output, 'utf8');
+  assert.doesNotMatch(minified, /[\n\r]/);
+  assert.match(minified, /renderText`first/);
+  assert.match(minified, /<\/pre>`/);
+  assert.equal(evaluate(minified)[0], 'first\n  x  between  y  last');
+  assert.deepEqual(evaluate(minified), evaluate(content));
   assert.deepEqual(errors, []);
 });
 

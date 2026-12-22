@@ -1,6 +1,6 @@
 {
   "name": "javascript-minifier",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "displayName": "JavaScript Minifier",
   "description": "Minify JavaScript with Terser on save or from the Command Palette.",
   "publisher": "JEALER",
@@ -70,13 +70,21 @@
           "scope": "resource",
           "description": "Minify template literals with safeguards for interpolation and tagged templates."
         },
-        "JavaScriptMinifier.expectSingleLineTemplateTags": {
+        "JavaScriptMinifier.singleLineTemplateTags": {
           "type": "array",
           "items": { "type": "string" },
           "uniqueItems": true,
           "default": ["t", "htm", "html"],
           "scope": "resource",
           "description": "Tag identifiers that use only cooked template strings, such as t from vanilla-signal. With template minification enabled, escape their line breaks in the generated JavaScript."
+        },
+        "JavaScriptMinifier.trimTemplateTags": {
+          "type": "array",
+          "items": { "type": "string" },
+          "uniqueItems": true,
+          "default": ["t"],
+          "scope": "resource",
+          "description": "Tag identifiers that already ignore whitespace at the start of the first template segment and the end of the last. With template minification enabled, trim those edges and escape line breaks."
         },
         "JavaScriptMinifier.suffix": {
           "type": "string",
